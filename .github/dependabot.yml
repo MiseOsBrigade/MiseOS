@@ -1,0 +1,27 @@
+# MiseOS supply-chain maintenance | GoodShyt Group Inc.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions-compatible:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /examples/aval-collectible-player
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      npm-compatible:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
