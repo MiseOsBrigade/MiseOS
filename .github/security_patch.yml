@@ -1,0 +1,322 @@
+diff --git a/.github/dependabot.yml b/.github/dependabot.yml
+index fecd44d..819a8ee 100644
+--- a/.github/dependabot.yml
++++ b/.github/dependabot.yml
+@@ -1,9 +1,27 @@
++# MiseOS supply-chain maintenance | GoodShyt Group Inc.
+ version: 2
+ updates:
+   - package-ecosystem: github-actions
+     directory: /
+     schedule:
+       interval: weekly
++    open-pull-requests-limit: 5
+     groups:
+-      actions:
++      actions-compatible:
+         patterns: ["*"]
++        update-types: ["minor", "patch"]
++  - package-ecosystem: npm
++    directories:
++      - /
++      - /examples/aval-collectible-player
++    schedule:
++      interval: weekly
++    open-pull-requests-limit: 5
++    groups:
++      npm-security:
++        applies-to: security-updates
++        patterns: ["*"]
++      npm-compatible:
++        applies-to: version-updates
++        patterns: ["*"]
++        update-types: ["minor", "patch"]
+diff --git a/.github/workflows/contracts-ci.yml b/.github/workflows/contracts-ci.yml
+index dc0f8b8..a62b61c 100644
+--- a/.github/workflows/contracts-ci.yml
++++ b/.github/workflows/contracts-ci.yml
+@@ -9,6 +9,9 @@ on:
+       - "scripts/**"
+       - "config/**"
+       - "package.json"
++      - "package-lock.json"
++      - "packages/**/package.json"
++      - "services/**/package.json"
+       - "hardhat.config.cjs"
+       - ".github/workflows/contracts-ci.yml"
+   pull_request:
+@@ -18,6 +21,9 @@ on:
+       - "scripts/**"
+       - "config/**"
+       - "package.json"
++      - "package-lock.json"
++      - "packages/**/package.json"
++      - "services/**/package.json"
+       - "hardhat.config.cjs"
+ 
+ permissions:
+@@ -31,7 +37,7 @@ jobs:
+       - uses: actions/setup-node@v6
+         with:
+           node-version: 20
+-      - run: npm install --no-audit --no-fund
++      - run: npm ci --no-audit --no-fund
+       - run: npm run compile
+       - run: npm test
+       - run: npm run metadata:generate
+diff --git a/.github/workflows/fileops-console-verify.yml b/.github/workflows/fileops-console-verify.yml
+index b1a3366..ed37ffd 100644
+--- a/.github/workflows/fileops-console-verify.yml
++++ b/.github/workflows/fileops-console-verify.yml
+@@ -10,6 +10,9 @@ on:
+       - "scripts/check-fileops-payments-config.mjs"
+       - ".github/workflows/fileops-console-verify.yml"
+       - "package.json"
++      - "package-lock.json"
++      - "packages/**/package.json"
++      - "services/**/package.json"
+   pull_request:
+     paths:
+       - "apps/fileops-console/**"
+@@ -18,6 +21,9 @@ on:
+       - "scripts/check-fileops-payments-config.mjs"
+       - ".github/workflows/fileops-console-verify.yml"
+       - "package.json"
++      - "package-lock.json"
++      - "packages/**/package.json"
++      - "services/**/package.json"
+ 
+ jobs:
+   verify-fileops:
+@@ -32,7 +38,7 @@ jobs:
+           node-version: 22
+ 
+       - name: Install dependencies
+-        run: npm install
++        run: npm ci --no-audit --no-fund
+ 
+       - name: Verify FileOps package
+         run: npm run fileops:verify
+diff --git a/.github/workflows/security-patch.yml b/.github/workflows/security-patch.yml
+new file mode 100644
+index 0000000..d9c03c7
+--- /dev/null
++++ b/.github/workflows/security-patch.yml
+@@ -0,0 +1,31 @@
++name: MiseOS Security Patch
++on:
++  workflow_dispatch:
++permissions:
++  contents: read
++concurrency:
++  group: miseos-security-patch-${{ github.ref }}
++  cancel-in-progress: false
++jobs:
++  patch:
++    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
++    runs-on: ubuntu-latest
++    timeout-minutes: 25
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
++        with:
++          node-version: '22'
++          package-manager-cache: false
++      - name: Generate compatible lockfile patch and re-audit
++        run: python3 scripts/security/dependencies.py patch "$RUNNER_TEMP/miseos-security"
++      - name: Upload candidate and evidence
++        if: ${{ always() }}
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: miseos-security-patch
++          path: ${{ runner.temp }}/miseos-security/
++          if-no-files-found: warn
++          retention-days: 14
+diff --git a/.github/workflows/security-scan.yml b/.github/workflows/security-scan.yml
+new file mode 100644
+index 0000000..0f3cdf8
+--- /dev/null
++++ b/.github/workflows/security-scan.yml
+@@ -0,0 +1,35 @@
++name: MiseOS Security Scan
++on:
++  pull_request:
++  push:
++    branches: [main]
++  schedule:
++    - cron: '23 10 * * *'
++  workflow_dispatch:
++permissions:
++  contents: read
++concurrency:
++  group: miseos-security-scan-${{ github.ref }}
++  cancel-in-progress: true
++jobs:
++  audit:
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
++        with:
++          node-version: '22'
++          package-manager-cache: false
++      - name: Audit locked npm dependency trees
++        run: python3 scripts/security/dependencies.py scan "$RUNNER_TEMP/miseos-security"
++      - name: Upload audit reports
++        if: ${{ always() }}
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: miseos-security-reports
++          path: ${{ runner.temp }}/miseos-security/
++          if-no-files-found: warn
++          retention-days: 14
+diff --git a/.gitignore b/.gitignore
+index 01912af..3177791 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,5 +1,4 @@
+ node_modules/
+-package-lock.json
+ artifacts/
+ cache/
+ _site/
+diff --git a/scripts/security/dependencies.py b/scripts/security/dependencies.py
+new file mode 100644
+index 0000000..6731ce7
+--- /dev/null
++++ b/scripts/security/dependencies.py
+@@ -0,0 +1,129 @@
++#!/usr/bin/env python3
++"""MiseOS dependency audit and review-only lockfile patch generation."""
++import json
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[2]
++PROJECTS = (Path('.'), Path('examples/aval-collectible-player'))
++ENV = dict(os.environ, npm_config_ignore_scripts='true', npm_config_force='false',
++           npm_config_registry='https://registry.npmjs.org/', npm_config_fund='false',
++           npm_config_include='dev')
++
++
++def run(args, cwd=ROOT):
++    return subprocess.run(args, cwd=cwd, env=ENV, capture_output=True, text=True,
++                          timeout=480, check=False)
++
++
++def git(*args):
++    result = run(['git', *args])
++    if result.returncode:
++        raise RuntimeError(result.stderr.strip() or 'git command failed')
++    return result.stdout
++
++
++def npm(project, output, label, *args):
++    result = run(['npm', *args], ROOT / project)
++    (output / f'{label}.stdout').write_text(result.stdout)
++    (output / f'{label}.stderr').write_text(result.stderr)
++    return result
++
++
++def valid_audit(result):
++    try:
++        data = json.loads(result.stdout)
++        counts = data['metadata']['vulnerabilities']
++        if 'error' in data or not isinstance(data['vulnerabilities'], dict):
++            return False
++        return all(type(counts[k]) is int and counts[k] >= 0
++                   for k in ('high', 'critical'))
++    except (ValueError, KeyError, TypeError):
++        return False
++
++
++def audit_pass(result):
++    return (valid_audit(result) and result.returncode == 0 and
++            all(json.loads(result.stdout)['metadata']['vulnerabilities'][k] == 0
++                for k in ('high', 'critical')))
++
++
++def main(mode, output):
++    output.mkdir(parents=True, exist_ok=True)
++    if any(output.iterdir()):
++        raise RuntimeError('Use a fresh output directory to avoid stale evidence')
++    status = {'mode': mode, 'base_commit': git('rev-parse', 'HEAD').strip(), 'projects': {}}
++    if mode == 'patch' and git('status', '--porcelain', '--untracked-files=all'):
++        raise RuntimeError('Patch generation requires a clean Git working tree')
++    allowed = {str(p / 'package-lock.json') for p in PROJECTS}
++    passed = True
++    patch_safe = True
++    for project in PROJECTS:
++        label = 'root' if project == Path('.') else 'aval-example'
++        item = status['projects'][str(project)] = {}
++        manifest = ROOT / project / 'package.json'
++        lock = ROOT / project / 'package-lock.json'
++        if not manifest.is_file() or manifest.is_symlink() or lock.is_symlink():
++            item['error'] = 'Missing manifest or symlinked manifest/lock'
++            passed = patch_safe = False
++            continue
++        if mode == 'patch':
++            if not lock.is_file():
++                bootstrap = npm(project, output, label+'-bootstrap', 'install',
++                                '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund')
++                if bootstrap.returncode or not lock.is_file():
++                    item['error'] = 'Lockfile bootstrap failed'
++                    passed = patch_safe = False
++                    continue
++                item['bootstrapped'] = True
++            before = npm(project, output, label+'-before.json', 'audit', '--json', '--audit-level=high')
++            if not valid_audit(before):
++                item['error'] = 'Initial audit unavailable or invalid'
++                passed = patch_safe = False
++                continue
++            fix = npm(project, output, label+'-fix.json', 'audit', 'fix', '--package-lock-only',
++                      '--ignore-scripts', '--no-force', '--json', '--audit-level=high')
++            item['fix_exit'] = fix.returncode
++            # npm audit fix may return nonzero for unresolved vulnerabilities.
++            # The separate audit and clean install are the decisive checks.
++        elif not lock.is_file() or str(project / 'package-lock.json') not in git('ls-files', '--', str(project / 'package-lock.json')).splitlines():
++            item['error'] = 'Missing committed package-lock.json; run MiseOS Security Patch'
++            passed = False
++            continue
++        install = npm(project, output, label+'-ci', 'ci', '--ignore-scripts', '--no-audit', '--no-fund')
++        item['install_exit'] = install.returncode
++        after = npm(project, output, label+'-audit.json', 'audit', '--json', '--audit-level=high')
++        item['audit_exit'] = after.returncode
++        item['audit_valid'] = valid_audit(after)
++        item['passed'] = install.returncode == 0 and audit_pass(after)
++        passed = passed and item['passed']
++    if mode == 'patch':
++        changed = set(git('diff', '--name-only', 'HEAD').splitlines())
++        changed.update(git('ls-files', '--others', '--exclude-standard').splitlines())
++        if not changed <= allowed:
++            status['error'] = 'Unexpected changes outside allowed lockfiles: ' + ', '.join(sorted(changed-allowed))
++            patch_safe = False
++        if patch_safe:
++            for path in sorted(changed):
++                git('add', '-N', '--', path)
++            patch = git('diff', '--binary', 'HEAD', '--', *sorted(allowed))
++            (output / 'dependency-updates.patch').write_text(patch)
++            status['patch_empty'] = not bool(patch)
++        else:
++            status['error'] = status.get('error', 'Patch generation incomplete; no patch emitted')
++        passed = passed and patch_safe
++    status['passed'] = passed
++    (output / 'status.json').write_text(json.dumps(status, indent=2) + '\n')
++    print(json.dumps(status, indent=2))
++    return 0 if passed else 1
++
++
++if __name__ == '__main__':
++    if len(sys.argv) != 3 or sys.argv[1] not in {'scan', 'patch'}:
++        raise SystemExit('Usage: dependencies.py scan|patch OUTPUT_DIRECTORY')
++    destination = Path(sys.argv[2]).resolve()
++    if destination.is_relative_to(ROOT):
++        raise SystemExit('Output directory must be outside the repository')
++    raise SystemExit(main(sys.argv[1], destination))
