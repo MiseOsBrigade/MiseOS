@@ -1,0 +1,10 @@
+git checkout -b security/dependabot-rc1
+
+git apply --check ~/Downloads/miseos-security.patch
+
+git apply ~/Downloads/miseos-security.patch
+
+git add .
+git commit -m "security: implement MiseOS dependency protection"
+
+git push -u origin security/dependabot-rc1
