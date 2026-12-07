@@ -58,7 +58,7 @@ jobs:
         run: bash scripts/ietf-publish-check.sh
 
       - name: Upload publication evidence
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: aid1-ietf-publication-artifacts
