@@ -13,19 +13,19 @@
     "@react-three/drei": "^10.7.6",
     "@react-three/fiber": "^9.3.0",
     "@react-three/rapier": "^2.1.0",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^5.0.4",
     "typescript": "^5.9.2",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }
